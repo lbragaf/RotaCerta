@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
+  FlatList,
   Keyboard,
   KeyboardAvoidingView,
   Modal,
@@ -29,6 +30,7 @@ import { getActiveRace, saveRace } from "../services/corridasStorage";
 const MAPTILER_KEY = process.env.EXPO_PUBLIC_MAPTILER_KEY;
 const ORS_KEY = process.env.EXPO_PUBLIC_ORS_KEY;
 const CHECKPOINT_RADIUS = 30;
+const WHEEL_ITEM_HEIGHT = 48;
 
 const DEFAULT_REGION: Region = {
   latitude: -23.5505,
@@ -138,6 +140,85 @@ function formatDuration(seconds?: number) {
     : `${hours}h`;
 }
 
+// Coluna rolável do seletor de tempo.
+function TimeWheel({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onChange: (value: number) => void;
+}) {
+  const listRef = useRef<FlatList<number>>(null);
+  const values = Array.from({ length: max + 1 }, (_, index) => index);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      listRef.current?.scrollToOffset({
+        offset: value * WHEEL_ITEM_HEIGHT,
+        animated: false,
+      });
+    }, 50);
+
+    return () => clearTimeout(timer);
+  }, []);
+
+  return (
+    <View style={styles.wheelColumn}>
+      <Text style={styles.wheelLabel}>{label}</Text>
+
+      <View style={styles.wheelWindow}>
+        <FlatList
+          ref={listRef}
+          data={values}
+          keyExtractor={(item) => String(item)}
+          showsVerticalScrollIndicator={false}
+          snapToInterval={WHEEL_ITEM_HEIGHT}
+          decelerationRate="fast"
+          initialScrollIndex={value}
+          getItemLayout={(_, index) => ({
+            length: WHEEL_ITEM_HEIGHT,
+            offset: WHEEL_ITEM_HEIGHT * index,
+            index,
+          })}
+          onMomentumScrollEnd={(event) => {
+            const index = Math.round(
+              event.nativeEvent.contentOffset.y / WHEEL_ITEM_HEIGHT,
+            );
+
+            onChange(Math.max(0, Math.min(max, index)));
+          }}
+          contentContainerStyle={{
+            paddingVertical: WHEEL_ITEM_HEIGHT,
+          }}
+          renderItem={({ item }) => (
+            <View
+              style={[
+                styles.wheelItem,
+                { height: WHEEL_ITEM_HEIGHT },
+              ]}
+            >
+              <Text
+                style={[
+                  styles.wheelNumber,
+                  item === value && styles.wheelNumberSelected,
+                ]}
+              >
+                {String(item).padStart(2, "0")}
+              </Text>
+            </View>
+          )}
+        />
+
+        <View pointerEvents="none" style={styles.wheelSelection} />
+      </View>
+    </View>
+  );
+}
+
 export default function Mapa() {
   const mapRef = useRef<MapView>(null);
   const processingCheckpoints = useRef<string[]>([]);
@@ -153,6 +234,7 @@ export default function Mapa() {
   const [settingRun, setSettingRun] = useState(false);
   const [trackingRun, setTrackingRun] = useState(false);
   const [selectingDestination, setSelectingDestination] = useState(false);
+  const [timePickerVisible, setTimePickerVisible] = useState(false);
 
   const [inviteInput, setInviteInput] = useState("");
   const [invitedPeople, setInvitedPeople] = useState<string[]>([]);
@@ -164,8 +246,11 @@ export default function Mapa() {
   } | null>(null);
 
   const [transport, setTransport] = useState<TransportMode>("walking");
-  const [arrivalDate, setArrivalDate] = useState("");
-  const [arrivalTime, setArrivalTime] = useState("");
+
+  // Duração escolhida no temporizador.
+  const [durationHours, setDurationHours] = useState(1);
+  const [durationMinutes, setDurationMinutes] = useState(0);
+  const [durationSeconds, setDurationSeconds] = useState(0);
 
   const [pickerRegion, setPickerRegion] = useState<Region>(DEFAULT_REGION);
   const [pickerAddress, setPickerAddress] = useState(
@@ -419,17 +504,10 @@ export default function Mapa() {
     setInvitedPeople([]);
     setInviteInput("");
 
-    const now = new Date();
-
-    setArrivalDate(
-      `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
-    );
-
-    const next = new Date(Date.now() + 60 * 60 * 1000);
-
-    setArrivalTime(
-      `${String(next.getHours()).padStart(2, "0")}:${String(next.getMinutes()).padStart(2, "0")}`,
-    );
+    // Duração inicial: uma hora.
+    setDurationHours(1);
+    setDurationMinutes(0);
+    setDurationSeconds(0);
 
     setSettingRun(true);
   }
@@ -460,6 +538,7 @@ export default function Mapa() {
     Keyboard.dismiss();
     setSettingRun(false);
     setSelectingDestination(false);
+    setTimePickerVisible(false);
   }
 
   async function confirmDestination() {
@@ -494,37 +573,6 @@ export default function Mapa() {
     }
   }
 
-  function getArrivalDateTime() {
-    const [year, month, day] = arrivalDate.split("-").map(Number);
-    const [hour, minute] = arrivalTime.split(":").map(Number);
-
-    if (
-      !year ||
-      !month ||
-      !day ||
-      Number.isNaN(hour) ||
-      Number.isNaN(minute) ||
-      hour < 0 ||
-      hour > 23 ||
-      minute < 0 ||
-      minute > 59
-    ) {
-      return null;
-    }
-
-    const date = new Date(year, month - 1, day, hour, minute, 0, 0);
-
-    if (
-      date.getFullYear() !== year ||
-      date.getMonth() !== month - 1 ||
-      date.getDate() !== day
-    ) {
-      return null;
-    }
-
-    return date;
-  }
-
   async function createRun() {
     if (!location || !destination) {
       showPopup(
@@ -546,27 +594,25 @@ export default function Mapa() {
       return;
     }
 
-    const arrival = getArrivalDateTime();
+    const totalDurationSeconds =
+      durationHours * 3600 +
+      durationMinutes * 60 +
+      durationSeconds;
 
-    if (!arrival) {
+    if (totalDurationSeconds <= 0) {
       showPopup(
-        "Horário inválido",
-        "Informe a data no formato AAAA-MM-DD e o horário HH:MM.",
+        "Duração inválida",
+        "Escolha um tempo maior que zero.",
         "time-outline",
         "error",
       );
       return;
     }
 
-    const now = new Date();
-
-    if (
-      arrival.getTime() < now.getTime() ||
-      arrival.getTime() > now.getTime() + 24 * 60 * 60 * 1000
-    ) {
+    if (totalDurationSeconds > 24 * 60 * 60) {
       showPopup(
-        "Horário inválido",
-        "A chegada deve estar entre agora e as próximas 24 horas.",
+        "Duração inválida",
+        "A duração máxima permitida é de 24 horas.",
         "time-outline",
         "error",
       );
@@ -639,6 +685,12 @@ export default function Mapa() {
         `${location.coords.latitude.toFixed(5)}, ${location.coords.longitude.toFixed(5)}`,
       );
 
+      // Usa o mesmo instante como início e base para a previsão.
+      const startedAt = new Date();
+      const arrival = new Date(
+        startedAt.getTime() + totalDurationSeconds * 1000,
+      );
+
       const race: Race = {
         id: makeId(),
         status: "active",
@@ -652,7 +704,7 @@ export default function Mapa() {
         routeCoordinates,
         checkpoints: makeCheckpoints(routeCoordinates),
         invitedPeople,
-        createdAt: new Date().toISOString(),
+        createdAt: startedAt.toISOString(),
         expectedArrival: arrival.toISOString(),
         notices: [],
         distanceMeters: summary?.distance,
@@ -852,6 +904,15 @@ export default function Mapa() {
       ? completedCount / checkpoints.length
       : 0;
 
+  const totalDurationSeconds =
+    durationHours * 3600 +
+    durationMinutes * 60 +
+    durationSeconds;
+
+  const estimatedArrival = new Date(
+    Date.now() + totalDurationSeconds * 1000,
+  );
+
   return (
     <View style={styles.container}>
       <MapView
@@ -997,8 +1058,8 @@ export default function Mapa() {
               </View>
 
               <Text style={styles.modalDescription}>
-                Defina seu destino, o horário previsto e quem poderá
-                acompanhar sua jornada.
+                Defina seu destino, o tempo estimado para chegar e quem
+                poderá acompanhar sua jornada.
               </Text>
 
               <Text style={styles.sectionTitle}>
@@ -1117,33 +1178,64 @@ export default function Mapa() {
                 </Text>
               )}
 
+              {/* SELETOR DE DURAÇÃO */}
               <Text style={styles.sectionTitle}>
-                Horário previsto de chegada
+                Tempo estimado para chegar
               </Text>
 
-              <View style={styles.dateTimeRow}>
-                <TextInput
-                  style={[styles.input, styles.dateInput]}
-                  value={arrivalDate}
-                  onChangeText={setArrivalDate}
-                  placeholder="AAAA-MM-DD"
-                  placeholderTextColor="#85819B"
-                  keyboardType="numbers-and-punctuation"
+              <Pressable
+                style={styles.durationButton}
+                onPress={() => setTimePickerVisible(true)}
+              >
+                <Ionicons
+                  name="timer-outline"
+                  size={25}
+                  color="#8B7CFF"
                 />
 
-                <TextInput
-                  style={[styles.input, styles.timeInput]}
-                  value={arrivalTime}
-                  onChangeText={setArrivalTime}
-                  placeholder="HH:MM"
-                  placeholderTextColor="#85819B"
-                  keyboardType="numbers-and-punctuation"
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.durationButtonTitle}>
+                    Duração do trajeto
+                  </Text>
+
+                  <Text style={styles.durationButtonValue}>
+                    {String(durationHours).padStart(2, "0")}:
+                    {String(durationMinutes).padStart(2, "0")}:
+                    {String(durationSeconds).padStart(2, "0")}
+                  </Text>
+                </View>
+
+                <Ionicons
+                  name="chevron-forward"
+                  size={21}
+                  color="#A5A2B8"
                 />
+              </Pressable>
+
+              <View style={styles.arrivalPreview}>
+                <Ionicons
+                  name="flag-outline"
+                  size={22}
+                  color="#8B7CFF"
+                />
+
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.arrivalPreviewTitle}>
+                    Previsão de chegada
+                  </Text>
+
+                  <Text style={styles.arrivalPreviewText}>
+                    {estimatedArrival.toLocaleTimeString("pt-BR", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </Text>
+
+                  <Text style={styles.helperText}>
+                    Calculada a partir do início da corrida
+                  </Text>
+                </View>
               </View>
-
-              <Text style={styles.helperText}>
-                Escolha um horário entre agora e as próximas 24 horas.
-              </Text>
 
               <View style={styles.inviteSection}>
                 <Text style={styles.sectionTitle}>
@@ -1258,6 +1350,102 @@ export default function Mapa() {
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
+      </Modal>
+
+      {/* POPUP DO TEMPORIZADOR */}
+      <Modal
+        visible={timePickerVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setTimePickerVisible(false)}
+        statusBarTranslucent
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.timePickerModal}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                Definir duração
+              </Text>
+
+              <Pressable
+                onPress={() => setTimePickerVisible(false)}
+                style={styles.closeButton}
+              >
+                <Ionicons
+                  name="close"
+                  size={23}
+                  color="#FFFFFF"
+                />
+              </Pressable>
+            </View>
+
+            <Text style={styles.modalDescription}>
+              Quanto tempo você estima para chegar ao destino?
+            </Text>
+
+            <View style={styles.wheelsContainer}>
+              <TimeWheel
+                label="Horas"
+                value={durationHours}
+                max={24}
+                onChange={setDurationHours}
+              />
+
+              <Text style={styles.wheelSeparator}>:</Text>
+
+              <TimeWheel
+                label="Minutos"
+                value={durationMinutes}
+                max={59}
+                onChange={setDurationMinutes}
+              />
+
+              <Text style={styles.wheelSeparator}>:</Text>
+
+              <TimeWheel
+                label="Segundos"
+                value={durationSeconds}
+                max={59}
+                onChange={setDurationSeconds}
+              />
+            </View>
+
+            <View style={styles.selectedDurationPreview}>
+              <Ionicons
+                name="time-outline"
+                size={20}
+                color="#8B7CFF"
+              />
+
+              <Text style={styles.selectedDurationText}>
+                {String(durationHours).padStart(2, "0")}:
+                {String(durationMinutes).padStart(2, "0")}:
+                {String(durationSeconds).padStart(2, "0")}
+              </Text>
+            </View>
+
+            <Pressable
+              style={styles.createRunButton}
+              onPress={() => setTimePickerVisible(false)}
+            >
+              <Ionicons
+                name="checkmark"
+                size={20}
+                color="#FFFFFF"
+              />
+              <Text style={styles.createRunButtonText}>
+                Confirmar duração
+              </Text>
+            </Pressable>
+
+            <Pressable
+              style={styles.cancelTimeButton}
+              onPress={() => setTimePickerVisible(false)}
+            >
+              <Text style={styles.cancelTimeText}>Cancelar</Text>
+            </Pressable>
+          </View>
+        </View>
       </Modal>
 
       {/* SELETOR DE DESTINO */}
@@ -1894,27 +2082,137 @@ const styles = StyleSheet.create({
     marginTop: 7,
     lineHeight: 16,
   },
-  dateTimeRow: {
-    flexDirection: "row",
-    gap: 9,
-  },
-  input: {
-    flex: 1,
+
+  // Seletor de duração no estilo do temporizador Android.
+  durationButton: {
     backgroundColor: "#25213D",
-    borderRadius: 12,
-    paddingHorizontal: 13,
-    paddingVertical: 13,
+    borderRadius: 13,
+    padding: 15,
+    borderWidth: 1,
+    borderColor: "#393451",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 13,
+  },
+  durationButtonTitle: {
+    color: "#A5A2B8",
+    fontSize: 12,
+  },
+  durationButtonValue: {
     color: "#FFFFFF",
-    fontSize: 14,
+    fontSize: 23,
+    fontWeight: "bold",
+    marginTop: 3,
+    fontVariant: ["tabular-nums"],
+  },
+  arrivalPreview: {
+    backgroundColor: "#25213D",
+    borderRadius: 13,
+    borderWidth: 1,
+    borderColor: "#393451",
+    padding: 15,
+    marginTop: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  arrivalPreviewTitle: {
+    color: "#A5A2B8",
+    fontSize: 12,
+  },
+  arrivalPreviewText: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "bold",
+    marginTop: 3,
+  },
+  timePickerModal: {
+    width: "100%",
+    maxWidth: 390,
+    backgroundColor: "#17142B",
+    borderRadius: 20,
+    padding: 22,
     borderWidth: 1,
     borderColor: "#393451",
   },
-  dateInput: {
-    flex: 1.5,
+  wheelsContainer: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    marginVertical: 20,
   },
-  timeInput: {
+  wheelColumn: {
     flex: 1,
+    alignItems: "center",
   },
+  wheelLabel: {
+    color: "#A5A2B8",
+    fontSize: 12,
+    marginBottom: 12,
+  },
+  wheelWindow: {
+    height: 144,
+    width: "100%",
+    overflow: "hidden",
+    position: "relative",
+  },
+  wheelItem: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  wheelNumber: {
+    color: "#77738D",
+    fontSize: 23,
+    fontWeight: "500",
+    fontVariant: ["tabular-nums"],
+  },
+  wheelNumberSelected: {
+    color: "#FFFFFF",
+    fontSize: 30,
+    fontWeight: "bold",
+  },
+  wheelSelection: {
+    position: "absolute",
+    top: 48,
+    left: 3,
+    right: 3,
+    height: 48,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: "#8B7CFF",
+    backgroundColor: "rgba(139,124,255,0.10)",
+  },
+  wheelSeparator: {
+    color: "#8B7CFF",
+    fontSize: 27,
+    fontWeight: "bold",
+    marginTop: 24,
+  },
+  selectedDurationPreview: {
+    backgroundColor: "#25213D",
+    borderRadius: 12,
+    padding: 13,
+    flexDirection: "row",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 10,
+  },
+  selectedDurationText: {
+    color: "#FFFFFF",
+    fontSize: 22,
+    fontWeight: "bold",
+    fontVariant: ["tabular-nums"],
+  },
+  cancelTimeButton: {
+    padding: 12,
+    alignItems: "center",
+  },
+  cancelTimeText: {
+    color: "#A5A2B8",
+    fontSize: 14,
+    fontWeight: "600",
+  },
+
   inviteSection: {
     marginTop: 8,
   },
@@ -1927,6 +2225,17 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 9,
+  },
+  input: {
+    flex: 1,
+    backgroundColor: "#25213D",
+    borderRadius: 12,
+    paddingHorizontal: 13,
+    paddingVertical: 13,
+    color: "#FFFFFF",
+    fontSize: 14,
+    borderWidth: 1,
+    borderColor: "#393451",
   },
   addButton: {
     width: 48,
