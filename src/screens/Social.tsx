@@ -1,15 +1,30 @@
+
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useSocial } from "../context/SocialContext";
 
 export default function Social({ navigation }: any) {
+  const { amigos, mensagens } = useSocial();
+
   function abrirAdicionarContato() {
     navigation.navigate("AdicionarContato");
   }
 
+  function abrirChat(amigo: any) {
+    navigation.navigate("Chat", {
+      friendId: amigo.id,
+    });
+  }
+
   return (
     <View style={styles.container}>
-      {/* Cabeçalho */}
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Conversas</Text>
@@ -18,43 +33,106 @@ export default function Social({ navigation }: any) {
           </Text>
         </View>
 
-        <Pressable style={styles.searchButton}>
-          <Ionicons name="search" size={23} color="#FFFFFF" />
-        </Pressable>
-      </View>
-
-      {/* Estado vazio */}
-      <View style={styles.emptyContainer}>
-        <View style={styles.emptyIcon}>
-          <Ionicons
-            name="chatbubbles-outline"
-            size={48}
-            color="#8B7CFF"
-          />
-        </View>
-
-        <Text style={styles.emptyTitle}>
-          Suas conversas começam aqui
-        </Text>
-
-        <Text style={styles.emptyDescription}>
-          Você ainda não adicionou ninguém.
-          Adicione uma pessoa para começar a conversar!
-        </Text>
-
         <Pressable
-          style={styles.addButton}
+          style={styles.searchButton}
           onPress={abrirAdicionarContato}
         >
-          <Ionicons name="person-add-outline" size={20} color="#FFFFFF" />
-
-          <Text style={styles.addButtonText}>
-            Adicionar alguém
-          </Text>
+          <Ionicons
+            name="person-add-outline"
+            size={23}
+            color="#FFFFFF"
+          />
         </Pressable>
       </View>
 
-      {/* Botão flutuante */}
+      {amigos.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <View style={styles.emptyIcon}>
+            <Ionicons
+              name="chatbubbles-outline"
+              size={48}
+              color="#8B7CFF"
+            />
+          </View>
+
+          <Text style={styles.emptyTitle}>
+            Suas conversas começam aqui
+          </Text>
+
+          <Text style={styles.emptyDescription}>
+            Você ainda não adicionou ninguém.
+            Adicione uma pessoa para começar a conversar!
+          </Text>
+
+          <Pressable
+            style={styles.addButton}
+            onPress={abrirAdicionarContato}
+          >
+            <Ionicons
+              name="person-add-outline"
+              size={20}
+              color="#FFFFFF"
+            />
+
+            <Text style={styles.addButtonText}>
+              Adicionar alguém
+            </Text>
+          </Pressable>
+        </View>
+      ) : (
+        <ScrollView
+          style={styles.friendsList}
+          showsVerticalScrollIndicator={false}
+        >
+          {amigos.map((amigo) => {
+            const historico = mensagens[amigo.id] || [];
+            const ultimaMensagem =
+              historico[historico.length - 1];
+
+            const nomeAmigo =
+              (amigo as any).nomeCadastro?.trim() ||
+              amigo.nome;
+
+            return (
+              <Pressable
+                key={amigo.id}
+                style={styles.friendCard}
+                onPress={() => abrirChat(amigo)}
+              >
+                <View style={styles.avatar}>
+                  <Ionicons
+                    name="person"
+                    size={25}
+                    color="#FFFFFF"
+                  />
+                </View>
+
+                <View style={styles.friendInfo}>
+                  <Text style={styles.friendName}>
+                    {nomeAmigo}
+                  </Text>
+
+                  <Text
+                    style={styles.lastMessage}
+                    numberOfLines={1}
+                  >
+                    {ultimaMensagem
+                      ? ultimaMensagem.texto
+                      : "Comece uma conversa"}
+                  </Text>
+                </View>
+
+                <Ionicons
+                  name="chevron-forward"
+                  size={20}
+                  color="#77738D"
+                />
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      )}
+
       <Pressable
         style={styles.floatingButton}
         onPress={abrirAdicionarContato}
@@ -146,6 +224,48 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "bold",
+  },
+
+  friendsList: {
+    flex: 1,
+    marginTop: 30,
+  },
+
+  friendCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "#17142B",
+    borderRadius: 15,
+    padding: 14,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: "#292440",
+  },
+
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    backgroundColor: "#8B7CFF",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  friendInfo: {
+    flex: 1,
+    marginLeft: 13,
+  },
+
+  friendName: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+
+  lastMessage: {
+    color: "#A5A2B8",
+    fontSize: 13,
+    marginTop: 5,
   },
 
   floatingButton: {

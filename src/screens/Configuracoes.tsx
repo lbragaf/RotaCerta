@@ -1,121 +1,214 @@
+
 import React from "react";
-import { View, Text, StyleSheet, Pressable } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 
 export default function Configuracoes({ navigation }: any) {
   function changeScreen(screenName: string) {
     navigation.navigate(screenName);
   }
+
   return (
-    <View style={styles.container}>
-      //Minha Conta
+    <ScrollView
+      style={styles.background}
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={styles.container}
+    >
+      <View style={styles.header}>
+        <Text style={styles.title}>Configurações</Text>
+        <Text style={styles.subtitle}>
+          Personalize sua experiência e gerencie sua segurança.
+        </Text>
+      </View>
+
+      {/* Minha Conta */}
       <Pressable
         style={styles.clicableCard}
-        onPress={() => navigation.navigate("ConfigMinhaConta")}
+        onPress={() => changeScreen("ConfigMinhaConta")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="person-circle-outline" size={20} color="#FFFFFF" />{" "}
-          Minha conta
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Nome, foto de perfil, ID de usuário, alterar senha e sair da conta.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="person-circle-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Minha conta</Text>
+          <Text style={styles.descriptionCard}>
+            Nome, foto de perfil, ID de usuário, senha e acesso à conta.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-      //Localizacao
+
+      {/* Localização */}
       <Pressable
         style={styles.clicableCard}
-        onPress={changeScreen.bind(null, "ConfigLocalizacao")}
+        onPress={() => changeScreen("ConfigLocalizacao")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="compass-outline" size={20} color="#FFFFFF" />
-          Localização
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Permitir compartilhamento, definir quem pode ver sua localização e
-          interromper compartilhamentos ativos.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="location-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Localização</Text>
+          <Text style={styles.descriptionCard}>
+            Compartilhamento, permissões e controle de localização.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-      //Notificacao
+
+      {/* Notificações */}
       <Pressable
         style={styles.clicableCard}
-        onPress={changeScreen.bind(null, "ConfigNotificacao")}
+        onPress={() => changeScreen("ConfigNotificacao")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
-          Notificações
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Mensagens, solicitações de contato, alertas de chegada e avisos de
-          localização.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="notifications-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Notificações</Text>
+          <Text style={styles.descriptionCard}>
+            Mensagens, solicitações, alertas de chegada e avisos.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-      //Privacidade e Segrurança
+
+      {/* Privacidade e Segurança */}
       <Pressable
         style={styles.clicableCard}
-        onPress={changeScreen.bind(null, "ConfigPrivESeguranca")}
+        onPress={() => changeScreen("ConfigPrivESeguranca")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="lock-closed-outline" size={20} color="#FFFFFF" />
-          Privacidade e segurança
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Contatos bloqueados, permissões, sessões ativas e configurações de
-          visibilidade.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="shield-checkmark-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Privacidade e segurança</Text>
+          <Text style={styles.descriptionCard}>
+            Contatos bloqueados, permissões e sessões ativas.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-      //Aparencia
+
+      {/* Aparência */}
       <Pressable
         style={styles.clicableCard}
-        onPress={changeScreen.bind(null, "ConfigAparencia")}
+        onPress={() => changeScreen("ConfigAparencia")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="shirt-outline" size={20} color="#FFFFFF" />
-          Aparência
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Tema escuro, claro ou seguir o tema do celular.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="color-palette-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Aparência</Text>
+          <Text style={styles.descriptionCard}>
+            Personalize o tema e a aparência do aplicativo.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-      //Ajuda e suporte
+
+      {/* Ajuda e Suporte */}
       <Pressable
         style={styles.clicableCard}
-        onPress={changeScreen.bind(null, "ConfigAjudaESuporte")}
+        onPress={() => changeScreen("ConfigAjudaESuporte")}
       >
-        <Text style={styles.titleCard}>
-          <Ionicons name="man-outline" size={20} color="#FFFFFF" />
-          Ajuda e suporte
-        </Text>
-        <Text style={styles.descriptionCard}>
-          Perguntas frequentes, contato com suporte, termos de uso e política de
-          privacidade.
-        </Text>
+        <View style={styles.iconContainer}>
+          <Ionicons name="help-circle-outline" size={26} color="#FFFFFF" />
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={styles.titleCard}>Ajuda e suporte</Text>
+          <Text style={styles.descriptionCard}>
+            Perguntas frequentes, suporte, termos e privacidade.
+          </Text>
+        </View>
+
+        <Ionicons name="chevron-forward" size={20} color="#A5A2B8" />
       </Pressable>
-    </View>
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  background: {
     flex: 1,
-    alignItems: "center",
-    marginTop: 50,
+    backgroundColor: "#17142B",
   },
-  titleCard: {
+
+  container: {
+    paddingHorizontal: 20,
+    paddingTop: 35,
+    paddingBottom: 40,
+  },
+
+  header: {
+    marginBottom: 15,
+  },
+
+  title: {
     color: "#FFFFFF",
-    fontSize: 20,
+    fontSize: 27,
     fontWeight: "bold",
   },
-  descriptionCard: {
+
+  subtitle: {
     color: "#A5A2B8",
     fontSize: 14,
     marginTop: 8,
     lineHeight: 21,
   },
+
   clicableCard: {
-    backgroundColor: "#8B7CFF",
+    backgroundColor: "#25213D",
     padding: 15,
-    borderRadius: 12,
+    borderRadius: 14,
+    flexDirection: "row",
     alignItems: "center",
-    marginTop: 20,
+    marginTop: 14,
+    borderWidth: 1,
+    borderColor: "#292440",
+  },
+
+  iconContainer: {
+    width: 46,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: "#8B7CFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 13,
+  },
+
+  cardContent: {
+    flex: 1,
+    paddingRight: 8,
+  },
+
+  titleCard: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "bold",
+  },
+
+  descriptionCard: {
+    color: "#A5A2B8",
+    fontSize: 12,
+    marginTop: 5,
+    lineHeight: 18,
   },
 });
